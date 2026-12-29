@@ -141,7 +141,7 @@ The plate is laser-cut from 1.5 mm acrylic. The frame, keycaps and stabilizers a
 | 30 | resistor 0805, 330 Ω | R1–R29, R34 |
 | 2 + 2 | resistors 0805: 4.7 kΩ and 5.1 kΩ | R32, R33, R37, R38 |
 | 1 + 1 | resistors 0805: 100 Ω and 100 kΩ | R30, R31 |
-| 1 | resistor 0805, 2 kΩ (see below) | R36 |
+| 1 | resistor 0805, 2 kΩ | R36 |
 
 The full list with all designators is in [`hardware/pcb/fabrication/bom.csv`](hardware/pcb/fabrication/bom.csv).
 
@@ -168,17 +168,6 @@ The KiCad project uses footprints that are stored inside the project files, so i
 - Frame and other parts were printed with a 0.4 mm nozzle, fine parts with a 0.2 mm nozzle.
 - The battery is fixed to the underside of the PCB with a double-sided adhesive pad.
 - Heat-set inserts make the screw connections in the frame and the stabilizers stronger.
-
-## Known issues of this board revision
-
-Read this before you order or solder the PCB.
-
-- **D111 (TVS diode):** the symbol does not show a direction. The stripe has to point **towards the USB-C socket J3**. The other way round, charging does not work.
-- **R36 (charging current):** the bill of materials says 2 kΩ (about 500 mA). The prototype uses 3.9 kΩ (about 256 mA) to keep heat low.
-- **Battery polarity:** check it before you connect the battery. Pin 1 of J2 is plus.
-- **Never connect the XIAO's USB port and the charging port J3 at the same time** while the power switch is on. Two chargers would feed one cell.
-- A very faint glow of the underglow can remain when it is switched off.
-- The key matrix stopped responding once during testing. Switching off and on fixed it.
 
 ## Firmware and usage
 

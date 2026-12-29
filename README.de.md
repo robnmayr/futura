@@ -141,7 +141,7 @@ Die Plate ist aus 1,5 mm starkem Acryl gelasert. Gestell, Keycaps und Stabilizer
 | 30 | Widerstand 0805, 330 Ω | R1–R29, R34 |
 | 2 + 2 | Widerstände 0805: 4,7 kΩ und 5,1 kΩ | R32, R33, R37, R38 |
 | 1 + 1 | Widerstände 0805: 100 Ω und 100 kΩ | R30, R31 |
-| 1 | Widerstand 0805, 2 kΩ (siehe unten) | R36 |
+| 1 | Widerstand 0805, 2 kΩ | R36 |
 
 Die vollständige Liste mit allen Bezeichnern steht in [`hardware/pcb/fabrication/bom.csv`](hardware/pcb/fabrication/bom.csv).
 
@@ -168,17 +168,6 @@ Das KiCad-Projekt enthält die Footprints in den Projektdateien und öffnet desh
 - Gestell und andere Teile sind mit 0,4-mm-Düse gedruckt, feine Teile mit 0,2-mm-Düse.
 - Der Akku wird mit einem doppelseitigen Klebepad unten an der Platine befestigt.
 - Einschmelzgewinde machen die Schraubverbindungen im Gestell und in den Stabilizern stabiler.
-
-## Bekannte Fehler dieser Platinenversion
-
-Lies das, bevor du die Platine bestellst oder lötest.
-
-- **D111 (TVS-Diode):** Das Symbol zeigt keine Richtung. Der Strich muss **zur USB-C-Buchse J3** zeigen. Andersherum funktioniert das Laden nicht.
-- **R36 (Ladestrom):** In der Stückliste stehen 2 kΩ (etwa 500 mA). Der Prototyp nutzt 3,9 kΩ (etwa 256 mA), damit weniger Wärme entsteht.
-- **Polung des Akkus:** Prüfe sie vor dem Anschließen. Pin 1 von J2 ist Plus.
-- **Stecke den USB-Anschluss des XIAO und die Ladebuchse J3 nie gleichzeitig an,** solange der Schalter an ist. Sonst laden zwei Lader dieselbe Zelle.
-- Bei ausgeschalteter Unterbeleuchtung kann ein sehr schwaches Glimmen bleiben.
-- Die Tastenmatrix hat beim Testen einmal nicht mehr reagiert. Aus- und Einschalten hat geholfen.
 
 ## Firmware und Bedienung
 
