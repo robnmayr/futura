@@ -1,0 +1,5 @@
+build:
+  cmake: futura_status
+  kconfig: futura_status/Kconfig
+  settings:
+    dts_root: .

@@ -1,0 +1,6 @@
+---
+include:
+  - board: xiao_ble
+    shield: futura
+  - board: xiao_ble
+    shield: settings_reset

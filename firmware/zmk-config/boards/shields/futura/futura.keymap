@@ -1,0 +1,210 @@
+/*
+ * Futura Keymap
+ *
+ * WICHTIG zu den Umlauten/Sonderzeichen: ZMK sendet positionale US-HID-Codes,
+ * nicht "Ü" oder "Ö" direkt. Erst wenn am Mac unter Systemeinstellungen ->
+ * Tastatur die Eingabequelle "Deutsch" (ISO) ausgewählt ist, übersetzt macOS
+ * diese Codes in die richtigen Zeichen. Deshalb z.B. Ö -> SEMI, nicht "Ö".
+ * Ebenso sind Z und Y vertauscht (QWERTZ vs. QWERTY-Positionscodes).
+ *
+ * Codes wie NON_US_HASH, NON_US_BACKSLASH, C_BRI_UP/DN bitte beim ersten
+ * Build gegen zmk/app/include/dt-bindings/zmk/keys.h prüfen, falls es dazu
+ * einen Compile-Fehler gibt - das sind die einzigen Stellen, die ich nicht
+ * 100%ig gegenchecken konnte.
+ */
+
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/backlight.h>
+#include <dt-bindings/zmk/outputs.h>
+
+/ {
+    behaviors {
+        // Fn+RShift: kurz getippt = Backlight an/aus, gehalten = Layer für
+        // Rotary-Helligkeitssteuerung (siehe bl_layer weiter unten)
+        bl_layer_tap: bl_layer_tap {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "hold-preferred";
+            tapping-term-ms = <200>;
+            bindings = <&mo>, <&bl>;
+            display-name = "Backlight Layer/Toggle";
+        };
+
+        // Encoder-Drehung während bl_layer aktiv ist -> Backlight heller/dunkler
+        bl_rotate: bl_rotate {
+            compatible = "zmk,behavior-sensor-rotate";
+            #sensor-binding-cells = <0>;
+            bindings = <&bl BL_DEC>, <&bl BL_INC>;
+        };
+
+        // Fn+1/2/3: kurz tippen = Profil wählen, halten (500ms) = Profil-Bond
+        // löschen und neu koppeln (Profil geht zurück ins Advertising, LED_BT
+        // blinkt dann automatisch bis ein neues Gerät verbunden ist, siehe
+        // zmk-module-futura-status/futura_status.c)
+        bt_ht_0: bt_ht_0 {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "hold-preferred";
+            tapping-term-ms = <500>;
+            bindings = <&bt_repair_0>, <&bt_sel_0>;
+            display-name = "BT Profil 0 Wählen/Neu koppeln";
+        };
+        bt_ht_1: bt_ht_1 {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "hold-preferred";
+            tapping-term-ms = <500>;
+            bindings = <&bt_repair_1>, <&bt_sel_1>;
+            display-name = "BT Profil 1 Wählen/Neu koppeln";
+        };
+        bt_ht_2: bt_ht_2 {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "hold-preferred";
+            tapping-term-ms = <500>;
+            bindings = <&bt_repair_2>, <&bt_sel_2>;
+            display-name = "BT Profil 2 Wählen/Neu koppeln";
+        };
+    };
+
+    macros {
+        bt_sel_0: bt_sel_0 {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&bt BT_SEL 0>;
+        };
+        bt_sel_1: bt_sel_1 {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&bt BT_SEL 1>;
+        };
+        bt_sel_2: bt_sel_2 {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&bt BT_SEL 2>;
+        };
+
+        bt_repair_0: bt_repair_0 {
+            compatible = "zmk,behavior-macro";
+            wait-ms = <40>;
+            #binding-cells = <0>;
+            bindings = <&bt BT_SEL 0>, <&bt BT_CLR>;
+        };
+        bt_repair_1: bt_repair_1 {
+            compatible = "zmk,behavior-macro";
+            wait-ms = <40>;
+            #binding-cells = <0>;
+            bindings = <&bt BT_SEL 1>, <&bt BT_CLR>;
+        };
+        bt_repair_2: bt_repair_2 {
+            compatible = "zmk,behavior-macro";
+            wait-ms = <40>;
+            #binding-cells = <0>;
+            bindings = <&bt BT_SEL 2>, <&bt BT_CLR>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                // Row 0: Apple-Style - F1-F12 lösen standardmäßig System-/Medienfunktionen
+                // aus, echte F1-F12 gibt es nur über Fn (siehe fn_layer). F6 bewusst
+                // unbelegt (kein Feature dafür vorgesehen).
+                &kp ESC      &kp C_BRI_DN &kp C_BRI_UP &kp LC(UP) &kp LG(SPACE) &none &none &kp C_PREV
+                &kp C_PP     &kp C_NEXT   &kp C_MUTE   &kp C_VOL_DN &kp C_VOL_UP &kp INS &kp DEL
+
+                // Row 1
+                &kp GRAVE &kp N1 &kp N2 &kp N3 &kp N4 &kp N5 &kp N6 &kp N7
+                &kp N8    &kp N9 &kp N0 &kp MINUS &kp EQUAL &kp BSPC
+
+                // Row 2
+                &kp TAB &kp Q &kp W &kp E &kp R &kp T &kp Y &kp U
+                &kp I   &kp O &kp P &kp LBKT &kp RBKT &kp ENTER
+
+                // Row 3
+                &kp CAPS &kp A &kp S &kp D &kp F &kp G &kp H
+                &kp J    &kp K &kp L &kp SEMI &kp APOS &kp NON_US_HASH
+
+                // Row 4
+                &kp LSHFT &kp NON_US_BACKSLASH &kp Z &kp X &kp C &kp V &kp B
+                &kp N     &kp M &kp COMMA &kp DOT &kp FSLH &kp RSHFT &kp UP
+
+                // Row 5
+                &kp LCTRL &kp LALT &kp LGUI &kp SPACE &kp RGUI &mo 1 &kp RCTRL
+                &kp LEFT  &kp DOWN &kp RIGHT
+
+                // Encoder-Klick
+                &kp C_MUTE
+            >;
+
+            sensor-bindings = <&inc_dec_kp C_VOL_DN C_VOL_UP>;
+        };
+
+        fn_layer {
+            bindings = <
+                // Row 0: Fn+F1-F12 = echte F-Tasten (Apple-Style), Fn+Ins/Del = Bootloader/Reset
+                &trans &kp F1 &kp F2 &kp F3 &kp F4 &kp F5 &kp F6 &kp F7
+                &kp F8 &kp F9 &kp F10 &kp F11 &kp F12 &bootloader &sys_reset
+
+                // Row 1: Fn+1/2/3 tippen = BLE-Profil wechseln, halten = Profil neu koppeln
+                &trans &bt_ht_0 0 0 &bt_ht_1 0 0 &bt_ht_2 0 0 &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans
+
+                // Row 2
+                &trans &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans
+
+                // Row 3
+                &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans
+
+                // Row 4: Fn+B = Backlight Toggle, Fn+RShift (halten) = Rotary-Helligkeit-Layer,
+                // Fn+RShift (tippen) = Backlight an/aus, Fn+Up = Page Up
+                &trans &trans &trans &trans &trans &trans &bl BL_TOG
+                &trans &trans &trans &trans &trans &bl_layer_tap 2 BL_TOG_CMD &kp PG_UP
+
+                // Row 5: Fn+Left/Down/Right = Home/PageDown/End
+                &trans &trans &trans &trans &trans &trans &trans
+                &kp HOME &kp PG_DN &kp END
+
+                // Encoder-Klick mit Fn = Mac-Bildschirmsperre (Cmd+Ctrl+Q)
+                &kp LG(LC(Q))
+            >;
+
+            sensor-bindings = <&inc_dec_kp C_BRI_DN C_BRI_UP>;
+        };
+
+        // Nur aktiv, solange Fn+RShift gehalten wird (siehe bl_layer_tap oben).
+        // Rotary-Encoder passt in dieser Zeit die Backlight-Helligkeit an,
+        // alle normalen Tasten bleiben transparent (fallen durch zu fn_layer/default_layer).
+        bl_layer {
+            bindings = <
+                &trans &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans &trans
+
+                &trans &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans
+
+                &trans &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans
+
+                &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans
+
+                &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans &trans
+
+                &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans
+
+                &trans
+            >;
+
+            sensor-bindings = <&bl_rotate>;
+        };
+    };
+};

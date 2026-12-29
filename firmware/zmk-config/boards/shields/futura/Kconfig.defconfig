@@ -1,0 +1,38 @@
+if SHIELD_FUTURA
+
+config ZMK_KEYBOARD_NAME
+    default "Futura"
+
+# --- Pin control ist Voraussetzung für PWM (Backlight) auf nRF52 ---
+config PINCTRL
+    default y
+
+# --- PWM (Backlight) und I2C (MCP23017-Matrix-Expander) sind Top-Level-
+# Subsysteme ohne eigenen Kconfig-Default -> Aktivierung über
+# CONFIG_PWM=y / CONFIG_I2C=y in futura.conf, nicht per "default" hier.
+
+# --- Single-color Backlight (26x Unterseiten-LEDs über MOSFET) ---
+config ZMK_BACKLIGHT
+    default y
+
+# --- Rotary Encoder (EC11) ---
+config EC11
+    default y
+
+# --- EC11-Trigger-Mode ist ein Kconfig-"choice" -> Auswahl erfolgt über
+# CONFIG_EC11_TRIGGER_GLOBAL_THREAD=y in futura.conf, nicht per "default" hier.
+
+# --- BLE: 3 Profile reichen, ZMK Default ist 5 (ZMK_BLE_PROFILE_COUNT ist kein
+# Kconfig-Symbol mehr, sondern #define ZMK_BLE_PROFILE_COUNT CONFIG_BT_MAX_PAIRED) ---
+config BT_MAX_PAIRED
+    default 3
+
+# --- Sleep/Deep-Sleep aktiv lassen ---
+config ZMK_SLEEP
+    default y
+
+# --- Batterie-Reporting für unser eigenes Battery-Low-Modul ---
+config ZMK_BATTERY_REPORTING
+    default y
+
+endif # SHIELD_FUTURA

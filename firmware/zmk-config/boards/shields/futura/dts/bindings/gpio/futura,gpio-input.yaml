@@ -1,0 +1,11 @@
+description: |
+  Passiver GPIO-Eingangspin ohne eigenen Treiber. Wird von futura_status.c
+  direkt per gpio_pin_get_dt() gelesen (z.B. Charge-Status-Pin), nicht über
+  ein Zephyr-Subsystem (kscan/input/sensor).
+
+compatible: "futura,gpio-input"
+
+properties:
+  gpios:
+    type: phandle-array
+    required: true

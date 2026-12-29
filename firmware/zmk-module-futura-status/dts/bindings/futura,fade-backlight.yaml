@@ -1,0 +1,11 @@
+description: |
+  Backlight an einem PWM-Kanal mit weichem Ein- und Ausblenden
+  (Treiber: futura_status/src/futura_fade.c).
+
+compatible: "futura,fade-backlight"
+
+child-binding:
+  properties:
+    pwms:
+      type: phandle-array
+      required: true

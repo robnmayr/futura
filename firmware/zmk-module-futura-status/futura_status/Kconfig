@@ -1,0 +1,45 @@
+config FUTURA_STATUS_LEDS
+    bool "Futura BT- und Battery-Low-Status-LEDs"
+    default y
+    depends on ZMK_BLE && ZMK_BATTERY_REPORTING
+    help
+      Steuert LED_BT (solide = verbunden, blinkt = Pairing-Modus) und
+      LED_BAT (blinkt bei niedrigem Akkustand, sonst aus) über die
+      zmk_ble_active_profile_changed- und zmk_battery_state_changed-Events.
+
+if FUTURA_STATUS_LEDS
+
+config FUTURA_STATUS_BATTERY_LOW_THRESHOLD
+    int "Akkustand (%) ab dem LED_BAT zu blinken beginnt"
+    default 20
+
+config FUTURA_STATUS_BLINK_MS
+    int "Blink-Intervall in ms"
+    default 500
+
+endif # FUTURA_STATUS_LEDS
+
+config FUTURA_BACKLIGHT_FADE
+    bool "Backlight weich ein- und ausblenden"
+    default y
+    depends on ZMK_BACKLIGHT && DT_HAS_FUTURA_FADE_BACKLIGHT_ENABLED
+    select PWM
+    help
+      Treiber zwischen ZMKs Backlight und dem PWM-Ausgang. Blendet beim
+      Einschalten/Aufwachen ein und bei Inaktivitaet aus.
+
+if FUTURA_BACKLIGHT_FADE
+
+config FUTURA_FADE_IN_MS
+    int "Dauer Einblenden in ms"
+    default 800
+
+config FUTURA_FADE_OUT_MS
+    int "Dauer Ausblenden bei Inaktivitaet in ms"
+    default 1500
+
+config FUTURA_FADE_CHANGE_MS
+    int "Uebergang bei Helligkeitsaenderung in ms"
+    default 200
+
+endif # FUTURA_BACKLIGHT_FADE

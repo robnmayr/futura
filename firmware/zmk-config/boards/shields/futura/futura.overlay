@@ -1,0 +1,303 @@
+/*
+ * Futura Keyboard - Shield Overlay
+ *
+ * Pin-Zuordnung final bestätigt anhand der Schematic-Screenshots (13.08.2026):
+ *  - U2 (MCP23017 @0x20)  -> 15 Matrix-Columns
+ *  - U3 (MCP23017 @0x21)  -> 6 Matrix-Rows (nur GPA2-GPA7 genutzt)
+ *  - XIAO direkt          -> Encoder A/B/SW, LED_CAPS, LED_BT, LED_BAT, MOSFET_Gate
+ *
+ * TODO / offen:
+ *  - IOCON.MIRROR=1 auf beiden MCP23017: die Zephyr-mcp230xx-Bindings kennen aktuell
+ *    kein "mirror-interrupts"-Property. Muss im ersten Build gegen
+ *    dts/bindings/gpio/microchip,mcp230xx.yaml geprüft werden - falls nicht vorhanden,
+ *    setzen wir das IOCON-Register per zusätzlichem i2c-Init im Modul oder verzichten
+ *    auf MIRROR und lauschen stattdessen auf beide INTA-Pins separat (INTA/INTB je IC).
+ *    Da wir aktuell ohnehin je IC nur INTA verdrahtet haben, ist das unkritisch -
+ *    einfach sicherstellen, dass INTA wirklich BEIDE Ports (A+B) auslöst.
+ *  - Matrix-Transform + Physical Layout fehlen noch (brauchen das fertige KLE-Layout).
+ */
+
+#include <dt-bindings/zmk/matrix_transform.h>
+#include <dt-bindings/zmk/hid_indicators.h>
+#include <zephyr/dt-bindings/pwm/pwm.h>
+#include <dt-bindings/pinctrl/nrf-pinctrl.h>
+
+/ {
+    chosen {
+        zmk,kscan = &kscan0;
+        zmk,backlight = &backlight_leds;
+        zmk,matrix_transform = &futura_transform;
+    };
+
+    // Physisches Layout aus keyboard-layout-final.json abgeleitet.
+    // 76 Tasten (15/14/14/13/13/7 pro Zeile) + Encoder-Klick als 77. Position.
+    futura_transform: keymap_transform_0 {
+        compatible = "zmk,matrix-transform";
+        columns = <16>;
+        rows = <6>;
+
+        map = <
+            // Row 0: Esc F1-F12 Ins Del (15)
+            RC(0,0)  RC(0,1)  RC(0,2)  RC(0,3)  RC(0,4)  RC(0,5)  RC(0,6)  RC(0,7)
+            RC(0,8)  RC(0,9)  RC(0,10) RC(0,11) RC(0,12) RC(0,13) RC(0,14)
+
+            // Row 1: ^ 1-0 ß ´ Backspace (14)
+            RC(1,0)  RC(1,1)  RC(1,2)  RC(1,3)  RC(1,4)  RC(1,5)  RC(1,6)  RC(1,7)
+            RC(1,8)  RC(1,9)  RC(1,10) RC(1,11) RC(1,12) RC(1,13)
+
+            // Row 2: Tab Q W E R T Z U I O P Ü + Enter (14)
+            RC(2,0)  RC(2,1)  RC(2,2)  RC(2,3)  RC(2,4)  RC(2,5)  RC(2,6)  RC(2,7)
+            RC(2,8)  RC(2,9)  RC(2,10) RC(2,11) RC(2,12) RC(2,13)
+
+            // Row 3: CapsLock A S D F G H J K L Ö Ä #' (13)
+            RC(3,0)  RC(3,1)  RC(3,2)  RC(3,3)  RC(3,4)  RC(3,5)  RC(3,6)
+            RC(3,7)  RC(3,8)  RC(3,9)  RC(3,10) RC(3,11) RC(3,12)
+
+            // Row 4: Shift < Y X C V B N M , . - Shift Up (14)
+            RC(4,0)  RC(4,1)  RC(4,2)  RC(4,3)  RC(4,4)  RC(4,5)  RC(4,6)
+            RC(4,7)  RC(4,8)  RC(4,9)  RC(4,10) RC(4,11) RC(4,12) RC(4,13)
+
+            // Row 5: Ctrl Opt Cmd Space Cmd Fn Ctrl Left Down Right (10)
+            // KORRIGIERT per USB-Debug-Log + Live-Test am 24.08.: die urspruenglich
+            // angenommene Spalten-Reihenfolge (3,4,5,6,7,8,9) war falsch. Reale, per
+            // Einzeltastentest bestaetigte Spalten: Space=6, RGUI=9, Fn=10, RCtrl=11,
+            // Left=12, Down=13, Right=14 (lueckenlose Folge 9-14 fuer die rechte
+            // Tastengruppe). Fn bleibt trotz korrekter Spalte tot -> separates
+            // Hardware-Problem (Loetstelle), unabhaengig von dieser Korrektur.
+            RC(5,0)  RC(5,1)  RC(5,2)  RC(5,6)  RC(5,9)  RC(5,10) RC(5,11)
+            RC(5,12) RC(5,13) RC(5,14)
+
+            // Encoder-Klick (kscan-composite, column-offset 15)
+            RC(0,15)
+        >;
+    };
+
+    // Encoder-Taster (Encoder_SW an D6) hängt NICHT an der Matrix, sondern direkt an der XIAO
+    kscan_encoder_sw: kscan_encoder_sw {
+        compatible = "zmk,kscan-gpio-direct";
+        wakeup-source;
+        input-gpios = <&xiao_d 6 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>; // Encoder_SW, P1.11/D6
+    };
+
+    // Haupt-Matrix über die beiden MCP23017
+    // DEBUG: diode-direction testweise auf row2col gedreht - I2C-Scan zeigt
+    // beide Expander (0x20/0x21) funktionieren einwandfrei, Encoder-Taster
+    // (kein Dioden-Pfad) funktioniert auch, nur die Matrix (mit Dioden)
+    // liefert nichts -> Verdacht: Dioden physisch verpolt verlötet
+    kscan_matrix: kscan_matrix {
+        compatible = "zmk,kscan-gpio-matrix";
+        diode-direction = "row2col";
+        wakeup-source;
+
+        col-gpios
+            = <&mcp1 0  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 0  = U2 GPA0
+            , <&mcp1 1  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 1  = U2 GPA1
+            , <&mcp1 2  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 2  = U2 GPA2
+            , <&mcp1 9  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 3  = U2 GPB1
+            , <&mcp1 8  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 4  = U2 GPB0
+            , <&mcp1 10 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 5  = U2 GPB2
+            , <&mcp1 3  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 6  = U2 GPA3
+            , <&mcp1 11 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 7  = U2 GPB3
+            , <&mcp1 12 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 8  = U2 GPB4
+            , <&mcp1 4  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 9  = U2 GPA4
+            , <&mcp1 5  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 10 = U2 GPA5
+            , <&mcp1 6  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 11 = U2 GPA6
+            , <&mcp1 7  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 12 = U2 GPA7
+            , <&mcp1 14 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 13 = U2 GPB6
+            , <&mcp1 15 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>   // Column 14 = U2 GPB7
+            ;
+
+        row-gpios
+            = <&mcp2 7 GPIO_ACTIVE_LOW>    // Row 0 = U3 GPA7
+            , <&mcp2 6 GPIO_ACTIVE_LOW>    // Row 1 = U3 GPA6
+            , <&mcp2 5 GPIO_ACTIVE_LOW>    // Row 2 = U3 GPA5
+            , <&mcp2 4 GPIO_ACTIVE_LOW>    // Row 3 = U3 GPA4
+            , <&mcp2 3 GPIO_ACTIVE_LOW>    // Row 4 = U3 GPA3
+            , <&mcp2 2 GPIO_ACTIVE_LOW>    // Row 5 = U3 GPA2
+            ;
+    };
+
+    // Kombiniert Matrix + Encoder-Taster zu einem gemeinsamen kscan-Device
+    // Encoder-Taster wird als zusätzliche "Spalte 15" angehängt (siehe column-offset)
+    // wakeup-source hier ist Voraussetzung dafuer, dass kscan_composite.c die
+    // Wakeup-Faehigkeit ueberhaupt an die Kind-kscan-Geraete (Matrix + Encoder-
+    // Taster) weiterreicht (siehe kscan_composite_enable_callback: prueft
+    // pm_device_wakeup_is_enabled() vom COMPOSITE-Knoten, nicht nur von den
+    // Kindern). Ohne das hier werden Matrix/Encoder beim Deep-Sleep ganz normal
+    // per GPIO_DISCONNECTED abgeklemmt statt als Weckquelle konfiguriert zu
+    // bleiben - dadurch war Aufwachen per Tastendruck bisher unzuverlaessig.
+    kscan0: kscan_composite {
+        compatible = "zmk,kscan-composite";
+        wakeup-source;
+        rows = <6>;
+        columns = <16>;
+
+        matrix {
+            kscan = <&kscan_matrix>;
+        };
+
+        encoder_button {
+            kscan = <&kscan_encoder_sw>;
+            col-offset = <15>;
+        };
+    };
+
+    // Rotary Encoder (Lautstärke/Mute Standard, mit Fn: Bildschirmhelligkeit)
+    encoder: encoder {
+        compatible = "alps,ec11";
+        a-gpios = <&xiao_d 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;   // Encoder_A, P0.02/D0 - Common (Terminal C) liegt auf GND, siehe Datenblatt Fig.4
+        b-gpios = <&xiao_d 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;   // Encoder_B, P0.03/D1
+        resolution = <4>;
+        steps = <80>; // ggf. an dein konkretes EC11-Modell anpassen
+    };
+
+    sensors {
+        compatible = "zmk,keymap-sensors";
+        sensors = <&encoder>;
+    };
+
+    // Single-Color Backlight: 26x Unterseiten-LEDs über Q1 (Low-Side NMOS), PWM-gedimmt
+    // Eigener Treiber statt "pwm-leds": blendet weich ein und aus
+    // (zmk-module-futura-status, futura_fade.c)
+    backlight_leds: backlight_leds {
+        compatible = "futura,fade-backlight";
+        underglow_led: led_0 {
+            pwms = <&pwm0 0 PWM_MSEC(20) PWM_POLARITY_NORMAL>;
+        };
+    };
+
+    // Status-LEDs: Caps Lock (LED_CAPS) fest verdrahtet, BT + Battery-Low werden per
+    // Custom-Modul angesteuert (siehe zmk-module-futura-status). Ueber pwm1 gedimmt,
+    // Helligkeit fuer alle drei: active-brightness weiter unten bei indicator_leds.
+    status_leds: status_leds {
+        compatible = "pwm-leds";
+        caps_led: led_caps {
+            pwms = <&pwm1 0 PWM_MSEC(5) PWM_POLARITY_NORMAL>; // LED_CAPS, P1.15/D10
+        };
+        bt_led: led_bt {
+            pwms = <&pwm1 1 PWM_MSEC(5) PWM_POLARITY_NORMAL>; // LED_BT, P1.14/D9
+        };
+        bat_led: led_bat {
+            pwms = <&pwm1 2 PWM_MSEC(5) PWM_POLARITY_NORMAL>; // LED_BAT, P1.13/D8
+        };
+    };
+
+    // Charge-Status vom Onboard-Laderegler der XIAO nRF52840 (Sense). Der
+    // externe MCP73831 auf unserer Platine ist aktuell defekt (Hardware-
+    // Problem), daher wird momentan direkt über die XIAO geladen. P0.17 ist
+    // laut XIAO-Schaltplan intern mit dem "~CHG"-Signal des Onboard-Ladechips
+    // verbunden - liegt NICHT auf dem D0-D10-Header, daher hier direkt über
+    // &gpio0 statt &xiao_d referenziert. Aktiv-Low, offener Drain -> Pull-Up.
+    chg_status: chg_status {
+        compatible = "futura,gpio-input";
+        gpios = <&gpio0 17 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+    };
+
+    // HID Caps-Lock-Status auf die Caps-LED spiegeln (ZMK-Bordmittel)
+    indicator_leds: indicator_leds {
+        compatible = "zmk,indicator-leds";
+        caps_lock {
+            leds = <&caps_led>;
+            indicator = <HID_INDICATOR_CAPS_LOCK>;
+            // Gilt auch fuer BT- und Akku-LED (futura_status.c liest diesen Wert)
+            active-brightness = <20>;
+        };
+    };
+};
+
+&pinctrl {
+    // Status-LEDs an pwm1. Ohne low-power-enable bleiben die Pins im Sleep
+    // Ausgang Low, die LEDs sind dann sicher aus.
+    pwm1_default: pwm1_default {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 1, 15)>, // LED_CAPS
+                    <NRF_PSEL(PWM_OUT1, 1, 14)>, // LED_BT
+                    <NRF_PSEL(PWM_OUT2, 1, 13)>; // LED_BAT
+        };
+    };
+    pwm1_sleep: pwm1_sleep {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 1, 15)>,
+                    <NRF_PSEL(PWM_OUT1, 1, 14)>,
+                    <NRF_PSEL(PWM_OUT2, 1, 13)>;
+        };
+    };
+    pwm0_default: pwm0_default {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 1, 12)>; // MOSFET_Gate, P1.12/D7
+        };
+    };
+    pwm0_sleep: pwm0_sleep {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 1, 12)>;
+            // Bewusst OHNE low-power-enable: Der Pin bleibt dann ein Ausgang auf
+            // Low (pinctrl_nrf.c), auch in System OFF, und haelt das MOSFET-Gate
+            // ueber R30 fest auf Masse. Der fruehere interne Pull-Down reichte
+            // bei einem leckenden Q1 nicht (23.12.: 1,15 V am Gate, LEDs im
+            // Sleep hell). Ein Ausgang auf Low braucht selbst keinen Strom.
+            // Die Board-Datei (xiao_ble-pinctrl.dtsi) setzt low-power-enable
+            // selbst, deshalb muss es hier ausdruecklich geloescht werden.
+            /delete-property/ low-power-enable;
+        };
+    };
+};
+
+&pwm1 {
+    status = "okay";
+    pinctrl-0 = <&pwm1_default>;
+    pinctrl-1 = <&pwm1_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+&pwm0 {
+    status = "okay";
+    pinctrl-0 = <&pwm0_default>;
+    pinctrl-1 = <&pwm0_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+// Matrix-Wake-Fix (09.12.2026, UNGETESTET): Der MCP23xxx-Treiber konfiguriert die
+// INT-Leitung am nRF mit GPIO_INT_EDGE_TO_ACTIVE (gpio_mcp23xxx.c, Zeile ~553).
+// gpio_nrfx.c legt Edge-Interrupts auf einen GPIOTE-IN-Kanal, ausser der Pin steht
+// in sense-edge-mask. Ein IN-Kanal setzt kein GPIO-SENSE, und nur SENSE weckt den
+// nRF52840 aus System OFF. Der Encoder-Klick weckt, weil kscan_gpio_direct mit
+// GPIO_INT_LEVEL_ACTIVE arbeitet (=> SENSE).
+// P0.28 = INT1 (U2, Columns), P0.29 = INT2 (U3, Rows) => BIT(28) | BIT(29).
+&gpio0 {
+    sense-edge-mask = <0x30000000>;
+};
+
+&i2c1 {
+    status = "okay";
+    clock-frequency = <I2C_BITRATE_FAST>;
+
+    mcp1: mcp23017@20 {
+        compatible = "microchip,mcp23017";
+        reg = <0x20>;
+        status = "okay";
+        gpio-controller;
+        #gpio-cells = <2>;
+        ngpios = <16>;
+        int-gpios = <&xiao_d 2 GPIO_ACTIVE_LOW>; // INT1, P0.28/D2
+        // Sleep-Bug-Diagnose (29.08.): laut Codeanalyse wirkungslos, da
+        // gpio_mcp23xxx.c kein PM_DEVICE registriert (dev->pm_base bleibt
+        // NULL, pm_device_wakeup_enable/is_enabled/is_capable geben dafuer
+        // immer false zurueck). Die tatsaechliche Wakeup-Kette laeuft schon
+        // ueber kscan_matrix/kscan0 (siehe futura.overlay kscan0-Kommentar +
+        // SESSION_STATUS.md), die zmk_pm_suspend_devices() beim Einschlafen
+        // korrekt ueberspringt. Trotzdem zu Testzwecken gesetzt, siehe Bug-1
+        // Untersuchung vom 29.08.
+        wakeup-source;
+    };
+
+    mcp2: mcp23017@21 {
+        compatible = "microchip,mcp23017";
+        reg = <0x21>;
+        status = "okay";
+        gpio-controller;
+        #gpio-cells = <2>;
+        ngpios = <16>;
+        int-gpios = <&xiao_d 3 GPIO_ACTIVE_LOW>; // INT2, P0.29/D3
+        wakeup-source;
+    };
+};

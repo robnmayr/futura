@@ -1,0 +1,14 @@
+manifest:
+  remotes:
+    - name: zmkfirmware
+      url-base: https://github.com/zmkfirmware
+  projects:
+    - name: zmk
+      remote: zmkfirmware
+      revision: main
+      import: app/west.yml
+    # zmk-module-futura-status is not published to GitHub yet (local-only build),
+    # so it's loaded via -DZMK_EXTRA_MODULES instead of a west project here.
+    # Once pushed, replace this with a project entry pointing at your GitHub remote.
+  self:
+    path: config

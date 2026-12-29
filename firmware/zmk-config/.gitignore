@@ -1,0 +1,15 @@
+# West workspace (cloned via west update, not part of this config repo)
+/.west/
+/zmk/
+/zephyr/
+/modules/
+/optional/
+/tools/
+/bootloader/
+
+# Build output
+/build/
+/build-*/
+
+# macOS
+.DS_Store

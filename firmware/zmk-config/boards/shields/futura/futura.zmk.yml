@@ -1,0 +1,11 @@
+file_format: "1"
+id: futura
+name: Futura Keyboard
+type: shield
+url: https://github.com/<dein-github-name>/zmk-config-futura
+requires: [xiao_ble]
+features:
+  - keys
+  - encoder
+outputs:
+  - ble
